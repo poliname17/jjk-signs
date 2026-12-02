@@ -2,3 +2,6 @@ mediapipe
 numpy
 pandas
 pytest
+scikit-learn
+matplotlib
+torch
