@@ -10,9 +10,9 @@ Real-time демо: камера → ключевые точки рук → кл
 
 | Знак | Эффект |
 |---|---|
-| `infinite_void` (скрещённые пальцы) | затемнение, звёздные лучи, подпись 領域展開 無量空処 |
-| `divine_dog` (сложенные руки) | дым теней, чёрный и белый пёс по сторонам экрана, подпись 十種影法術 玉犬 |
-| `malevolent_shrine` (сложенные руки) | красные разрезы, святилище в левом нижнем углу, подпись 領域展開 伏魔御厨子 |
+| `infinite_void` (скрещённые пальцы) | затемнение, звёздные лучи, подпись «Domain Expansion: Infinite Void» |
+| `divine_dog` (сложенные руки) | дым теней, чёрный и белый пёс по сторонам экрана, подпись «Ten Shadows: Divine Dogs» |
+| `malevolent_shrine` (сложенные руки) | красные разрезы, святилище в левом нижнем углу, подпись «Domain Expansion: Malevolent Shrine» |
 
 ## Как это работает
 
@@ -50,16 +50,15 @@ python src/collect.py --person p01     # сбор данных (цифры - к�
 python src/train_baseline.py           # baseline-модели
 python src/train_mlp.py                # MLP и ablation
 python src/train_final.py              # финальная модель -> models/classifier.pt
-python src/demo.py                     # демо (--small: камера 640x480; --keys-only: без модели)
+python src/demo.py                     # демо (--small: камера 640x480; --keys-only: без модели; d - отладка)
 pytest                                 # тесты
 ```
 
-## Картинки и шрифт
+## Картинки
 
 Картинки для эффектов лежат в `assets/` и в репозиторий не включены (чужие изображения).
 Нужны PNG с прозрачностью: `divine_dog_black.png`, `divine_dog_white.png`, `malevolent_shrine.png`
 (`tools/make_transparent.py` вырезает белый фон). Без них эффекты работают, просто без картинок.
-Японская подпись берёт шрифт из `assets/fonts/` или системный Hiragino (macOS); без шрифта показывается английская подпись.
 
 ## Ограничения
 

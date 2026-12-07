@@ -4,5 +4,4 @@ pandas
 scikit-learn
 matplotlib
 torch
-pillow
 pytest

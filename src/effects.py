@@ -1,7 +1,7 @@
-"""Эффекты для знаков: процедурная графика + картинки по краям экрана + японские подписи.
+"""Эффекты для знаков: процедурная графика + картинки по краям экрана + подпись.
 
 Эффект - объект со временем жизни: демо вызывает update(dt), затем draw(frame, anchor).
-Картинки лежат в assets/, шрифт для подписей - в assets/fonts/ (иначе берётся системный японский).
+Картинки лежат в assets/.
 """
 import math
 from functools import lru_cache
@@ -11,25 +11,7 @@ import cv2
 import numpy as np
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
-FALLBACK_FONT = cv2.FONT_HERSHEY_DUPLEX
-
-SYSTEM_FONTS = [                                    # японские шрифты macOS
-    "/System/Library/Fonts/ヒラギノ明朝 ProN.ttc",
-    "/System/Library/Fonts/ヒラギノ角ゴシック W8.ttc",
-    "/Library/Fonts/Arial Unicode.ttf",
-]
-
-
-def find_font():
-    """Свой шрифт из assets/fonts имеет приоритет, затем системные."""
-    own = sorted(p for ext in ("ttf", "otf", "ttc") for p in (ASSETS / "fonts").glob(f"*.{ext}"))
-    for path in [*own, *map(Path, SYSTEM_FONTS)]:
-        if path.exists():
-            return str(path)
-    return None
-
-
-FONT_PATH = find_font()
+FONT = cv2.FONT_HERSHEY_DUPLEX
 
 
 # ---------- вспомогательные функции ----------
@@ -107,60 +89,16 @@ class Sprite:
         blend_rgba(frame, self._scaled, (x0 + w / 2, y0 + h / 2), min(1.0, 1.5 * k))
 
 
-# ---------- подпись в стиле аниме ----------
-def render_caption(lines, base_px):
-    """lines: [(текст, масштаб размера)] -> BGRA: белые иероглифы с чёрной обводкой."""
-    if FONT_PATH is None:
-        return None
-    try:
-        from PIL import Image, ImageDraw, ImageFont
-
-        def load_font(size):
-            for index in (1, 0):                          # у Hiragino index 1 - жирнее
-                try:
-                    return ImageFont.truetype(FONT_PATH, size, index=index)
-                except OSError:
-                    continue
-            raise OSError("шрифт не загрузился")
-
-        outline = max(3, base_px // 8)                    # чёрная обводка
-        bold = max(1, base_px // 40)                      # «утолщение» белого
-        fonts = [load_font(int(base_px * scale)) for _, scale in lines]
-        boxes = [f.getbbox(text, stroke_width=outline) for (text, _), f in zip(lines, fonts)]
-        sizes = [(b[2] - b[0], b[3] - b[1]) for b in boxes]
-
-        pad, gap = outline, base_px // 10
-        W = max(w for w, _ in sizes) + 2 * pad
-        H = sum(h for _, h in sizes) + gap * (len(lines) - 1) + 2 * pad
-        img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-        draw = ImageDraw.Draw(img)
-
-        y = pad
-        for (text, _), font, box, (w, h) in zip(lines, fonts, boxes, sizes):
-            xy = ((W - w) // 2 - box[0], y - box[1])
-            draw.text(xy, text, font=font, fill=(0, 0, 0, 255),
-                      stroke_width=outline, stroke_fill=(0, 0, 0, 255))
-            draw.text(xy, text, font=font, fill=(255, 255, 255, 255),
-                      stroke_width=bold, stroke_fill=(255, 255, 255, 255))
-            y += h + gap
-        return cv2.cvtColor(np.array(img), cv2.COLOR_RGBA2BGRA)
-    except Exception as e:                                # нет Pillow/шрифта -> запасная подпись
-        print(f"[effects] не удалось нарисовать японскую подпись: {e}")
-        return None
-
-
 # ---------- базовый класс ----------
 class Effect:
     name = ""
-    lines = []              # [(текст, масштаб)] - подпись иероглифами
-    caption_en = ""         # запасная подпись, если нет японского шрифта
+    caption = ""            # подпись сверху по центру
     duration = 3.5
 
     def __init__(self):
         self.t = 0.0
         self.dt = 0.0
         self.sprites = []
-        self._caption, self._caption_size = None, None
 
     @property
     def finished(self):
@@ -179,26 +117,15 @@ class Effect:
         return frame
 
     def _draw_caption(self, frame, k):
-        if k <= 0:
+        if k <= 0 or not self.caption:
             return
         H, W = frame.shape[:2]
-        if self._caption_size != (W, H):                  # рисуем подпись один раз для размера кадра
-            cap = render_caption(self.lines, int(H * 0.12))
-            if cap is not None and cap.shape[1] > 0.85 * W:
-                scale = 0.85 * W / cap.shape[1]
-                cap = cv2.resize(cap, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
-            self._caption, self._caption_size = cap, (W, H)
-
-        if self._caption is not None:
-            h = self._caption.shape[0]
-            blend_rgba(frame, self._caption, (W / 2, H * 0.03 + h / 2), k)
-        else:
-            scale = W / 640 * 0.9
-            (tw, _), _ = cv2.getTextSize(self.caption_en, FALLBACK_FONT, scale, 2)
-            org = ((W - tw) // 2, int(H * 0.1))
-            c = int(255 * k)
-            cv2.putText(frame, self.caption_en, org, FALLBACK_FONT, scale, (0, 0, 0), 6, cv2.LINE_AA)
-            cv2.putText(frame, self.caption_en, org, FALLBACK_FONT, scale, (c, c, c), 2, cv2.LINE_AA)
+        scale = W / 640 * 0.9
+        (tw, _), _ = cv2.getTextSize(self.caption, FONT, scale, 2)
+        org = ((W - tw) // 2, int(H * 0.1))
+        c = int(255 * k)
+        cv2.putText(frame, self.caption, org, FONT, scale, (0, 0, 0), 6, cv2.LINE_AA)
+        cv2.putText(frame, self.caption, org, FONT, scale, (c, c, c), 2, cv2.LINE_AA)
 
     def render(self, frame, anchor, k):
         return frame
@@ -208,7 +135,7 @@ class Effect:
 class InfiniteVoid(Effect):
     """Экран темнеет, из точки между руками летят звёздные лучи, в центре пульсирует свет."""
     name = "infinite_void"
-    caption_en = "DOMAIN EXPANSION: INFINITE VOID"
+    caption = "DOMAIN EXPANSION: INFINITE VOID"
     N = 220
 
     def __init__(self):
@@ -245,7 +172,7 @@ class InfiniteVoid(Effect):
 class MalevolentShrine(Effect):
     """Красный оттенок, дрожание кадра, вспышки белых разрезов; святилище в левом нижнем углу."""
     name = "malevolent_shrine"
-    caption_en = "DOMAIN EXPANSION: MALEVOLENT SHRINE"
+    caption = "DOMAIN EXPANSION: MALEVOLENT SHRINE"
     LIFE = 0.3
 
     def __init__(self):
@@ -287,7 +214,7 @@ class MalevolentShrine(Effect):
 class DivineDog(Effect):
     """Тёмный «дым теней» от рук; чёрный и белый пёс выходят по сторонам экрана."""
     name = "divine_dog"
-    caption_en = "TEN SHADOWS: DIVINE DOGS"
+    caption = "TEN SHADOWS: DIVINE DOGS"
 
     def __init__(self):
         super().__init__()

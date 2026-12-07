@@ -4,7 +4,7 @@
   python src/demo.py --keys-only  # без модели: цифры 1-3 запускают эффекты (отладка графики)
   python src/demo.py --small      # камера 640x480, если FPS низкий (флаги можно комбинировать)
 
-Клавиши: q - выход, d - показать/скрыть отладку, 1-3 - запустить эффект вручную.
+Клавиши: q - выход, d - показать/скрыть отладку (скелет рук, FPS, класс), 1-3 - запустить эффект вручную.
 """
 import argparse
 import time
@@ -59,7 +59,7 @@ def main():
         cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
         cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
 
-    effect, debug, pending = None, True, None
+    effect, debug, pending = None, False, None   # отладка выключена: чистый экран
     anchor, fps, prev = None, 0.0, time.perf_counter()
 
     while True:
@@ -102,7 +102,7 @@ def main():
             draw_hands(frame, hands)
             draw_debug(frame, fps, trigger, now)
 
-        cv2.imshow("jjk signs (q - quit, d - debug)", frame)
+        cv2.imshow("jjk signs (q - quit)", frame)
         key = cv2.waitKey(1) & 0xFF
         if key == ord("q"):
             break
