@@ -48,3 +48,35 @@ def test_rearm_after_release():
 def test_switching_sign_triggers_new_one():
     events = run(SignTrigger(CLASSES), [("divine_dog", 1.0), ("malevolent_shrine", 1.0)])
     assert [e[1] for e in events] == ["divine_dog", "malevolent_shrine"]
+
+
+def run_with_hands(trigger, name, seconds, hands_at):
+    """hands_at(i) - сколько рук найдено на кадре i. Возвращает список срабатываний."""
+    events, t = [], 0.0
+    for i in range(int(seconds * FPS)):
+        fired = trigger.update(probs_for(name), t, n_hands=hands_at(i))
+        if fired:
+            events.append(fired)
+        t += 1 / FPS
+    return events
+
+
+def test_two_hand_sign_needs_two_hands():
+    trigger = SignTrigger(CLASSES, two_hand_classes=("divine_dog",))
+    assert run_with_hands(trigger, "divine_dog", 2.0, lambda i: 1) == []
+
+
+def test_two_hand_sign_triggers_with_two_hands():
+    trigger = SignTrigger(CLASSES, two_hand_classes=("divine_dog",))
+    assert run_with_hands(trigger, "divine_dog", 2.0, lambda i: 2) == ["divine_dog"]
+
+
+def test_two_hand_sign_survives_second_hand_flicker():
+    trigger = SignTrigger(CLASSES, two_hand_classes=("divine_dog",))
+    flicker = lambda i: 2 if i % 3 == 0 else 1          # вторая рука теряется в 2 кадрах из 3
+    assert run_with_hands(trigger, "divine_dog", 2.0, flicker) == ["divine_dog"]
+
+
+def test_one_hand_sign_does_not_need_two_hands():
+    trigger = SignTrigger(CLASSES, two_hand_classes=("divine_dog",))
+    assert run_with_hands(trigger, "infinite_void", 2.0, lambda i: 1) == ["infinite_void"]

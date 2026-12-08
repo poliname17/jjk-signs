@@ -17,6 +17,7 @@ from effects import EFFECTS, create_effect
 from trigger import SignTrigger
 
 FONT = cv2.FONT_HERSHEY_SIMPLEX
+TWO_HAND_SIGNS = ("divine_dog", "malevolent_shrine")     # без двух рук не срабатывают
 
 
 def hands_center(hands):
@@ -49,7 +50,7 @@ def main():
     if not args.keys_only:
         from model import Classifier          # torch нужен только в режиме модели
         classifier = Classifier()
-        trigger = SignTrigger(classifier.classes)
+        trigger = SignTrigger(classifier.classes, two_hand_classes=TWO_HAND_SIGNS)
     key_to_effect = {str(i + 1): name for i, name in enumerate(EFFECTS)}
 
     cap = cv2.VideoCapture(0)
@@ -81,7 +82,7 @@ def main():
         pending = None
         if trigger is not None:
             probs = classifier.predict_proba(hands) if hands else None
-            label = trigger.update(probs, now) or label
+            label = trigger.update(probs, now, n_hands=len(hands)) or label
 
         center = hands_center(hands)
         if center is not None:
